@@ -1,0 +1,50 @@
+name: Security Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  security-tests:
+    name: OWASP Security Tests — Juice Shop
+    runs-on: ubuntu-latest
+
+    services:
+      juice-shop:
+        image: bkimminich/juice-shop
+        ports:
+          - 3000:3000
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Wait for Juice Shop to be ready
+        run: |
+          echo "Waiting for Juice Shop on port 3000..."
+          timeout 90 bash -c 'until curl -sf http://localhost:3000/; do sleep 3; done'
+          echo "Juice Shop is ready"
+
+      - name: Run security tests
+        run: |
+          mkdir -p test-results
+          pytest tests/ -v --tb=short \
+            --junitxml=test-results/results.xml
+
+      - name: Upload test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: security-test-results
+          path: test-results/
+          retention-days: 30
